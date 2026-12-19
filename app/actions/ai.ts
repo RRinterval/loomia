@@ -1,5 +1,6 @@
 "use server";
 
+import OpenAI from "openai";
 import type { ResponseInputContent } from "openai/resources/responses/responses";
 import { refresh } from "next/cache";
 import { authorize } from "@/lib/auth";
@@ -26,6 +27,14 @@ const SUMMARY_FORMAT = `請寫一份給治療師看的摘要，格式：
 4. 可考慮的下一步建議任務（條列 1–3 項）`;
 
 type Author = { name: string; role: string } | null;
+
+const AI_UNAVAILABLE = "AI 服務暫時無法使用（金鑰失效或額度不足），請聯絡管理員";
+
+/** 金鑰過期／無效／沒有權限、或額度用完時，改用治療師看得懂的訊息。 */
+function isKeyOrQuotaError(err: unknown) {
+  if (!(err instanceof OpenAI.APIError)) return false;
+  return err.status === 401 || err.status === 403 || err.code === "insufficient_quota";
+}
 
 /** instruction 為空時產生固定格式的摘要；有填寫時依治療師的指令回答。 */
 export async function generateSummary(input: { caseId: string; days: number; instruction?: string }) {
@@ -78,11 +87,21 @@ export async function generateSummary(input: { caseId: string; days: number; ins
       ...images.map((url) => ({ type: "input_image" as const, image_url: url, detail: "low" as const })),
     ];
 
-    const response = await openai().responses.create({
-      model: AI_MODEL,
-      instructions: `${BASE_RULES}\n\n${instruction ? `請依照治療師的要求回答：\n${instruction}` : SUMMARY_FORMAT}`,
-      input: [{ role: "user", content }],
-    });
+    if (!process.env.OPENAI_API_KEY) {
+      console.error("OPENAI_API_KEY 未設定");
+      throw new UserError(AI_UNAVAILABLE);
+    }
+    const response = await openai()
+      .responses.create({
+        model: AI_MODEL,
+        instructions: `${BASE_RULES}\n\n${instruction ? `請依照治療師的要求回答：\n${instruction}` : SUMMARY_FORMAT}`,
+        input: [{ role: "user", content }],
+      })
+      .catch((err: unknown) => {
+        if (!isKeyOrQuotaError(err)) throw err;
+        console.error(err); // 保留原始錯誤在 Vercel log，方便管理員查原因
+        throw new UserError(AI_UNAVAILABLE);
+      });
     const text = response.output_text?.trim();
     if (!text) throw new UserError("AI 沒有產生內容，請再試一次");
 
