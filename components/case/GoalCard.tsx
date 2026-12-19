@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { createGoal, deleteGoal, updateGoal } from "@/app/actions/goals";
-import { toDateKey } from "@/lib/dates";
+import { formatKey, toDateKey } from "@/lib/dates";
 import { GOAL_STEPS } from "@/lib/goals";
 import { can } from "@/lib/roles";
 import type { GoalDTO } from "@/lib/types";
@@ -10,14 +10,19 @@ import { Icon, Sheet } from "../ui";
 import type { ViewerInfo } from "./CaseApp";
 import { Linkify } from "../Linkify";
 
-/** 日曆上方的目標卡：可左右滑動切換多個目標，治療師可新增／編輯。 */
-export function GoalCarousel({ goals, viewer, caseId }: { goals: GoalDTO[]; viewer: ViewerInfo; caseId: string }) {
+/** 日曆上方的目標卡：可左右滑動切換進行中的目標，治療師可新增／編輯；達成 100% 的目標收進下方的收藏條。 */
+export function GoalCarousel({ goals: allGoals, viewer, caseId }: { goals: GoalDTO[]; viewer: ViewerInfo; caseId: string }) {
   const canEdit = can.manageGoals(viewer.role);
   const [editing, setEditing] = useState<GoalDTO | "new" | null>(null);
   const [index, setIndex] = useState(0);
   const scroller = useRef<HTMLDivElement>(null);
 
-  if (goals.length === 0 && !canEdit) return null;
+  const goals = allGoals.filter((g) => g.progress < 100);
+  const achieved = allGoals
+    .filter((g) => g.progress === 100)
+    .sort((a, b) => (b.achievedAt ?? "").localeCompare(a.achievedAt ?? ""));
+
+  if (allGoals.length === 0 && !canEdit) return null;
 
   const scrollTo = (i: number) => {
     const el = scroller.current;
@@ -25,17 +30,19 @@ export function GoalCarousel({ goals, viewer, caseId }: { goals: GoalDTO[]; view
   };
 
   return (
-    <section>
+    <section className="space-y-3">
       {goals.length === 0 ? (
-        <button
-          onClick={() => setEditing("new")}
-          className="flex w-full items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-brand/40 bg-surface py-6 text-sm font-medium text-brand"
-        >
-          <Icon name="plus" className="size-5" />
-          設定治療目標
-        </button>
+        canEdit && (
+          <button
+            onClick={() => setEditing("new")}
+            className="flex w-full items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-brand/40 bg-surface py-6 text-sm font-medium text-brand"
+          >
+            <Icon name="plus" className="size-5" />
+            設定治療目標
+          </button>
+        )
       ) : (
-        <>
+        <div>
           <div
             ref={scroller}
             onScroll={(e) => setIndex(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
@@ -67,7 +74,11 @@ export function GoalCarousel({ goals, viewer, caseId }: { goals: GoalDTO[]; view
               </button>
             )}
           </div>
-        </>
+        </div>
+      )}
+
+      {achieved.length > 0 && (
+        <AchievedStrip goals={achieved} onEdit={canEdit ? setEditing : undefined} />
       )}
 
       {canEdit && (
@@ -83,6 +94,85 @@ export function GoalCarousel({ goals, viewer, caseId }: { goals: GoalDTO[]; view
         </Sheet>
       )}
     </section>
+  );
+}
+
+/* ---------- 已達成 100% 的目標：輪播收藏條＋完整紀錄 ---------- */
+
+const ROTATE_MS = 3500;
+const GOAL_GRADIENT = "bg-gradient-to-br from-[#1aa28d] via-brand to-[#2d63b3]";
+
+function AchievedStrip({ goals, onEdit }: { goals: GoalDTO[]; onEdit?: (goal: GoalDTO) => void }) {
+  const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [open, setOpen] = useState(false);
+  const current = goals[index % goals.length];
+
+  useEffect(() => {
+    if (goals.length < 2 || paused || open) return;
+    const timer = setInterval(() => setIndex((i) => (i + 1) % goals.length), ROTATE_MS);
+    return () => clearInterval(timer);
+  }, [goals.length, paused, open]);
+
+  return (
+    <>
+      {/* 高度與右欄頁籤列相同（h-13） */}
+      <button
+        onClick={() => setOpen(true)}
+        onMouseEnter={() => setPaused(true)}
+        onMouseLeave={() => setPaused(false)}
+        className={`relative flex h-13 w-full items-center gap-2.5 overflow-hidden rounded-3xl px-3 text-left text-white shadow-sm hover:shadow-md ${GOAL_GRADIENT}`}
+        aria-label={`已達成 ${goals.length} 個目標，查看完整紀錄`}
+      >
+        <span className="absolute -top-3 right-20 size-10 rotate-12 rounded-xl bg-white/8" />
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-white text-brand">
+          <Icon name="trophy" className="size-4.5" />
+        </span>
+        <span key={current.id} className="min-w-0 flex-1 animate-fade-in">
+          <span className="block text-[10px] leading-tight text-white/80">
+            已達成 100%{goals.length > 1 && `・${(index % goals.length) + 1}/${goals.length}`}
+          </span>
+          <span className="block truncate text-sm leading-snug font-semibold">{current.title}</span>
+        </span>
+        <span className="shrink-0 rounded-full bg-white/20 px-2.5 py-1 text-xs">收藏 {goals.length} ›</span>
+      </button>
+
+      <Sheet open={open} onClose={() => setOpen(false)} title={`已達成的目標（${goals.length}）`}>
+        <ol className="space-y-3">
+          {goals.map((g) => (
+            <li key={g.id} className={`relative overflow-hidden rounded-2xl p-4 text-white ${GOAL_GRADIENT}`}>
+              <div className="flex items-start gap-3">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white text-brand">
+                  <Icon name="trophy" className="size-5" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold break-words">{g.title}</p>
+                  <p className="mt-0.5 text-xs text-white/80">
+                    {g.achievedAt && `${formatKey(toDateKey(g.achievedAt))}達成`}・{g.therapist.name} 治療師
+                  </p>
+                </div>
+                {onEdit && (
+                  <button
+                    onClick={() => {
+                      setOpen(false);
+                      onEdit(g);
+                    }}
+                    className="shrink-0 rounded-full bg-white/20 px-3 py-1 text-xs hover:bg-white/30"
+                  >
+                    更新
+                  </button>
+                )}
+              </div>
+              {g.note && (
+                <p className="mt-3 rounded-xl bg-white/15 px-3 py-2 text-sm break-words whitespace-pre-wrap">
+                  <Linkify text={g.note} linkClassName="text-white underline underline-offset-2" />
+                </p>
+              )}
+            </li>
+          ))}
+        </ol>
+      </Sheet>
+    </>
   );
 }
 

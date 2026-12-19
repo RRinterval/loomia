@@ -61,6 +61,7 @@ export type GoalDTO = {
   note: string;
   updatedAt: string;
   therapist: PersonDTO;
+  achievedAt: string | null; // 最近一次升到 100% 的時間；未達成為 null
 };
 
 export type CaseDTO = { id: string; name: string; note: string; avatarUrl?: string };

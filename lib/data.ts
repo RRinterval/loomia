@@ -143,6 +143,7 @@ export async function loadCaseData(viewer: Viewer, caseId: string) {
     note: g.note ?? "",
     updatedAt: new Date(g.updatedAt).toISOString(),
     therapist: person(g.therapist as unknown as PopulatedPerson),
+    achievedAt: g.progress === 100 ? achievedAt(g.history ?? [], g.updatedAt) : null,
   }));
 
   // 目標歷程：攤平每個目標的更新紀錄，最新的在前
@@ -180,6 +181,15 @@ export async function loadCaseData(viewer: Viewer, caseId: string) {
     goals,
     marks: computeMarks(posts, comments, staffView),
   };
+}
+
+/** 目標最近一次從未滿 100% 升到 100% 的時間；舊資料沒有歷程時用最後更新時間 */
+function achievedAt(history: { progress: number; at: Date }[], fallback: Date) {
+  let at: Date | null = null;
+  history.forEach((h, i) => {
+    if (h.progress === 100 && (i === 0 || history[i - 1].progress !== 100)) at = h.at;
+  });
+  return new Date(at ?? fallback).toISOString();
 }
 
 export type CaseData = NonNullable<Awaited<ReturnType<typeof loadCaseData>>>;
