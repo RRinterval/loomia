@@ -29,7 +29,7 @@ async function loadTask(taskId: string) {
   return task;
 }
 
-/** 個案端按下「執行好了」，任務收進已完成收集盒。 */
+/** 個案端按下「任務完成」，任務收進已完成收集盒。 */
 export async function completeTask(taskId: string) {
   return runAction(async () => {
     const task = await loadTask(taskId);

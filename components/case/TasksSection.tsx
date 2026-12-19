@@ -144,14 +144,24 @@ function TaskDetail({ task, viewer, onDone }: { task: TaskDTO; viewer: ViewerInf
         </p>
       ) : (
         can.completeTask(viewer.role) && (
-          <button
-            onClick={() => run(() => completeTask(task.id))}
-            disabled={pending}
-            className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-3.5 font-medium text-white active:bg-brand-dark disabled:opacity-60"
-          >
-            <Icon name="check" />
-            {pending ? "收進收集盒…" : "執行好了"}
-          </button>
+          <div className="mt-6 flex gap-3">
+            {/* 還沒好：不改變任務狀態，只關閉小卡 */}
+            <button
+              onClick={onDone}
+              disabled={pending}
+              className="flex-1 rounded-xl bg-white/70 py-3.5 font-medium text-muted active:bg-white disabled:opacity-60"
+            >
+              還沒好
+            </button>
+            <button
+              onClick={() => run(() => completeTask(task.id))}
+              disabled={pending}
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand py-3.5 font-medium text-white active:bg-brand-dark disabled:opacity-60"
+            >
+              <Icon name="check" />
+              {pending ? "收進收集盒…" : "任務完成"}
+            </button>
+          </div>
         )
       )}
 
