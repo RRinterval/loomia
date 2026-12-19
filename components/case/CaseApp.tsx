@@ -7,6 +7,7 @@ import { can, isStaff, type Role } from "@/lib/roles";
 import type { PostDTO } from "@/lib/types";
 import { BrandStripe, Logo } from "../Brand";
 import { EmptyState, Icon, Sheet, type IconName } from "../ui";
+import { AccountCard } from "./AccountCard";
 import { AiSummaryPanel } from "./AiSummaryPanel";
 import { Calendar } from "./Calendar";
 import { CaseProfile } from "./CaseProfile";
@@ -16,7 +17,7 @@ import { PostCard } from "./PostCard";
 import { ReadTracker } from "./ReadTracker";
 import { TasksSection } from "./TasksSection";
 
-export type ViewerInfo = { id: string; name: string; role: Role };
+export type ViewerInfo = { id: string; name: string; role: Role; avatarUrl: string };
 
 type Tab = "journal" | "question" | "task";
 
@@ -93,8 +94,11 @@ export function CaseApp({
               canSwitchCase={hasMultipleCases || staffView}
             />
             <GoalCarousel goals={data.goals} viewer={viewer} caseId={caseId} />
-            {/* 手機／直向平板：工具箱接在目標卡下方 */}
+            {/* 手機／直向平板：工具箱接在目標卡下方，帳號卡與登出再接在工具箱下方 */}
             {toolbox && <div className="lg:hidden">{toolbox}</div>}
+            <div className="lg:hidden">
+              <AccountCard viewer={viewer} />
+            </div>
           </div>
 
           {/* 日曆＋分頁：手機／直向平板捲動時固定在畫面上方；筆電／橫向平板只留分頁選單（日曆移到右欄） */}
@@ -127,8 +131,11 @@ export function CaseApp({
             </nav>
           </div>
 
-          {/* 筆電／橫向平板：工具箱在分頁選單下方 */}
+          {/* 筆電／橫向平板：工具箱在分頁選單下方，帳號卡與登出再接在工具箱下方 */}
           {toolbox && <div className="hidden lg:block">{toolbox}</div>}
+          <div className="hidden lg:block">
+            <AccountCard viewer={viewer} />
+          </div>
         </aside>
 
         <main className="space-y-3 px-3 pt-3 md:mx-auto md:w-full md:max-w-3xl md:space-y-4 md:px-6 md:pt-5 lg:max-w-none lg:px-0 lg:py-6">

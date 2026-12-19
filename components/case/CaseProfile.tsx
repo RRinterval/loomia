@@ -4,13 +4,12 @@ import { upload } from "@vercel/blob/client";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { logout } from "@/app/actions/auth";
 import { updateAvatar, updateProfile } from "@/app/actions/profile";
 import { compressAvatar } from "@/lib/compress";
 import { formatDateTime, todayKey, toDateKey } from "@/lib/dates";
-import { can, ROLE_LABELS } from "@/lib/roles";
+import { can } from "@/lib/roles";
 import type { CaseDTO, CaseProfileDTO, GoalHistoryDTO } from "@/lib/types";
-import { Avatar, Icon } from "../ui";
+import { Icon } from "../ui";
 import type { ViewerInfo } from "./CaseApp";
 import { Linkify } from "../Linkify";
 
@@ -37,6 +36,41 @@ function CaseAvatar({ name, url, className }: { name: string; url: string; class
   );
 }
 
+/** 文字放得下就靜止；超出寬度時改成跑馬燈循環捲動 */
+function Marquee({ text, className = "" }: { text: string; className?: string }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const first = useRef<HTMLSpanElement>(null);
+  const [overflow, setOverflow] = useState(false);
+
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const check = () => setOverflow((first.current?.offsetWidth ?? 0) > el.clientWidth);
+    check();
+    const observer = new ResizeObserver(check);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [text]);
+
+  return (
+    <span ref={box} className={`block overflow-hidden whitespace-nowrap ${className}`} title={text}>
+      <span
+        className={`inline-flex ${overflow ? "animate-marquee motion-reduce:animate-none" : ""}`}
+        style={overflow ? { animationDuration: `${Math.max(8, text.length * 0.4)}s` } : undefined}
+      >
+        <span ref={first} className={overflow ? "pr-10" : ""}>
+          {text}
+        </span>
+        {overflow && (
+          <span aria-hidden className="pr-10">
+            {text}
+          </span>
+        )}
+      </span>
+    </span>
+  );
+}
+
 /* ---------- 個案區塊（目標卡上方） ---------- */
 
 export function CaseProfile({
@@ -54,24 +88,37 @@ export function CaseProfile({
 }) {
   const [open, setOpen] = useState(false);
   const age = ageFrom(profile.birthDate);
+  const summary =
+    [age !== null && `${age} 歲`, profile.therapists.length > 0 && `治療師 ${profile.therapists.join("、")}`]
+      .filter(Boolean)
+      .join("・") || "查看個案資料卡";
 
   return (
     <>
-      <button
-        onClick={() => setOpen(true)}
-        className="flex w-full items-center gap-3 rounded-3xl bg-surface p-3 text-left shadow-sm hover:shadow-md"
-      >
-        <CaseAvatar name={kase.name} url={profile.avatarUrl} className="size-14 shrink-0 rounded-full text-xl" />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-lg font-semibold">{kase.name}</span>
-          <span className="block truncate text-sm text-muted">
-            {[age !== null && `${age} 歲`, profile.therapists.length > 0 && `治療師 ${profile.therapists.join("、")}`]
-              .filter(Boolean)
-              .join("・") || "查看個案資料卡"}
+      <div className="flex gap-2">
+        <button
+          onClick={() => setOpen(true)}
+          className="flex min-w-0 flex-1 items-center gap-3 rounded-3xl bg-surface p-3 text-left shadow-sm hover:shadow-md"
+        >
+          <CaseAvatar name={kase.name} url={profile.avatarUrl} className="size-14 shrink-0 rounded-full text-xl" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-lg font-semibold">{kase.name}</span>
+            <Marquee text={summary} className="text-sm text-muted" />
           </span>
-        </span>
-        <span className="rounded-full bg-canvas px-3 py-1 text-xs text-brand">資料卡 ›</span>
-      </button>
+          <span className="shrink-0 text-muted">›</span>
+        </button>
+        {canSwitchCase && (
+          <Link
+            href="/cases"
+            aria-label="切換個案"
+            title="切換個案"
+            className="flex w-14 shrink-0 flex-col items-center justify-center gap-1 rounded-3xl bg-surface text-brand shadow-sm hover:shadow-md"
+          >
+            <Icon name="swap" className="size-5" />
+            <span className="text-[10px]">切換</span>
+          </Link>
+        )}
+      </div>
 
       {open && (
         <PlayerCard
@@ -79,8 +126,7 @@ export function CaseProfile({
           profile={profile}
           goalHistory={goalHistory}
           canEdit={can.editProfile(viewer.role)}
-          viewer={viewer}
-          canSwitchCase={canSwitchCase}
+          canEditAvatar={can.editAvatar(viewer.role)}
           onClose={() => setOpen(false)}
         />
       )}
@@ -97,16 +143,14 @@ function PlayerCard({
   profile,
   goalHistory,
   canEdit,
-  viewer,
-  canSwitchCase,
+  canEditAvatar,
   onClose,
 }: {
   kase: CaseDTO;
   profile: CaseProfileDTO;
   goalHistory: GoalHistoryDTO[];
   canEdit: boolean;
-  viewer: ViewerInfo;
-  canSwitchCase: boolean;
+  canEditAvatar: boolean;
   onClose: () => void;
 }) {
   const [page, setPage] = useState(0);
@@ -144,9 +188,6 @@ function PlayerCard({
         <div className="w-full rounded-[28px] bg-gradient-to-br from-brand via-alert to-indigo p-1.5 shadow-2xl">
           <div className="flex h-[min(78dvh,600px)] flex-col overflow-hidden rounded-[22px] bg-surface">
             <div className="flex items-center gap-2 border-b border-line px-4 py-2.5">
-              <span className="rounded-full bg-brand px-2.5 py-0.5 text-[11px] font-semibold tracking-wider text-white">
-                LOOMIA
-              </span>
               <span className="flex-1 text-sm font-medium">{editing ? "編輯資料" : PAGES[page]}</span>
               {!editing && <span className="text-xs text-muted">{page + 1} / {PAGES.length}</span>}
               {canEdit && !editing && (
@@ -165,8 +206,7 @@ function PlayerCard({
                 className="no-scrollbar flex flex-1 snap-x snap-mandatory overflow-x-auto"
               >
                 <CardPage>
-                  <BasicPage kase={kase} profile={profile} canEdit={canEdit} />
-                  <AccountPanel viewer={viewer} caseName={kase.name} canSwitchCase={canSwitchCase} />
+                  <BasicPage kase={kase} profile={profile} canEditAvatar={canEditAvatar} />
                 </CardPage>
                 <CardPage>
                   <MedicalPage profile={profile} />
@@ -214,49 +254,6 @@ function PlayerCard({
   );
 }
 
-/* 第一頁底部：目前登入的帳號與切換個案、管理後台、登出（原本在頁首頭像選單） */
-function AccountPanel({
-  viewer,
-  caseName,
-  canSwitchCase,
-}: {
-  viewer: ViewerInfo;
-  caseName: string;
-  canSwitchCase: boolean;
-}) {
-  return (
-    <div className="px-4 pb-4">
-      <div className="overflow-hidden rounded-2xl border border-line">
-        <div className="flex items-center gap-3 bg-canvas px-4 py-3">
-          <Avatar name={viewer.name} role={viewer.role} size="sm" />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium">{viewer.name}</p>
-            <p className="truncate text-xs text-muted">
-              {ROLE_LABELS[viewer.role]}・目前登入
-              {viewer.role !== "patient" && `・${caseName}`}
-            </p>
-          </div>
-        </div>
-        <div className="divide-y divide-line text-sm">
-          {canSwitchCase && (
-            <Link href="/cases" className="block px-4 py-3 hover:bg-canvas">
-              切換個案
-            </Link>
-          )}
-          {viewer.role === "admin" && (
-            <Link href="/admin" className="block px-4 py-3 hover:bg-canvas">
-              管理後台
-            </Link>
-          )}
-          <form action={logout}>
-            <button className="w-full px-4 py-3 text-left text-alert hover:bg-canvas">登出</button>
-          </form>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function CardPage({ children }: { children: ReactNode }) {
   return <div className="w-full shrink-0 snap-center overflow-x-hidden overflow-y-auto">{children}</div>;
 }
@@ -273,7 +270,7 @@ function InfoRow({ label, children }: { label: string; children: ReactNode }) {
 const Empty = () => <span className="font-normal text-muted">未填寫</span>;
 
 /* 第一頁：照片、姓名、年紀、連結治療師 */
-function BasicPage({ kase, profile, canEdit }: { kase: CaseDTO; profile: CaseProfileDTO; canEdit: boolean }) {
+function BasicPage({ kase, profile, canEditAvatar }: { kase: CaseDTO; profile: CaseProfileDTO; canEditAvatar: boolean }) {
   const age = ageFrom(profile.birthDate);
   return (
     <div>
@@ -283,7 +280,7 @@ function BasicPage({ kase, profile, canEdit }: { kase: CaseDTO; profile: CasePro
           <p className="text-[11px] tracking-[0.2em] text-white/80">CASE PROFILE</p>
           <p className="text-2xl font-bold break-words">{kase.name}</p>
         </div>
-        {canEdit && <AvatarUploader caseId={kase.id} hasAvatar={!!profile.avatarUrl} />}
+        {canEditAvatar && <AvatarUploader caseId={kase.id} hasAvatar={!!profile.avatarUrl} />}
       </div>
       <div className="grid grid-cols-2 gap-2 p-4">
         <InfoRow label="年齡">{age !== null ? `${age} 歲` : <Empty />}</InfoRow>

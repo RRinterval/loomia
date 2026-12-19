@@ -28,6 +28,10 @@ export const can = {
   manageTasks: (role: Role) => isStaff(role),
   manageGoals: (role: Role) => isStaff(role),
   editProfile: (role: Role) => isMember(role) || isStaff(role),
+  /** 大頭照只有個案端與管理員能上傳／更換／移除，治療師不行 */
+  editAvatar: (role: Role) => isMember(role) || role === "admin",
+  /** 自己帳號的大頭照：治療師（與管理員）可自行更換；姓名仍只由管理員修改 */
+  editOwnAvatar: (role: Role) => isStaff(role),
   useAi: (role: Role) => isStaff(role),
   moderate: (role: Role) => role === "admin",
 };

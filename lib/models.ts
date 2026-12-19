@@ -23,6 +23,8 @@ export interface IUser extends Timestamps {
   role: Role;
   // 個案/照顧者/親友通常只屬於一個個案；治療師可負責多個個案
   cases: Types.ObjectId[];
+  avatarUrl: string; // 治療師自己上傳的大頭照（Vercel Blob URL）
+  avatarPathname: string;
 }
 const userSchema = new Schema<IUser>(
   {
@@ -31,6 +33,8 @@ const userSchema = new Schema<IUser>(
     passwordHash: { type: String, required: true },
     role: { type: String, enum: ROLES, required: true },
     cases: [{ type: ObjectId, ref: "Case" }],
+    avatarUrl: { type: String, default: "" },
+    avatarPathname: { type: String, default: "" },
   },
   { timestamps: true },
 );

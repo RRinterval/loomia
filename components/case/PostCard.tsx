@@ -34,7 +34,7 @@ export function PostCard({ post, viewer, caseId }: { post: PostDTO; viewer: View
       }`}
     >
       <header className="flex items-center gap-3 px-4 pt-4">
-        <Avatar name={post.author.name} role={post.author.role} />
+        <Avatar name={post.author.name} role={post.author.role} url={post.author.avatarUrl} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             <span className="truncate font-medium">{post.author.name}</span>
@@ -174,7 +174,7 @@ function CommentItem({ comment, viewer }: { comment: CommentDTO; viewer: ViewerI
 
   return (
     <div ref={readRef} className={`flex gap-2.5 ${pending ? "opacity-50" : ""}`}>
-      <Avatar name={comment.author.name} role={comment.author.role} size="sm" />
+      <Avatar name={comment.author.name} role={comment.author.role} url={comment.author.avatarUrl} size="sm" />
       <div className="min-w-0 flex-1">
         <div
           className={`rounded-2xl rounded-tl-sm px-3 py-2 ${comment.unread ? "bg-alert-soft" : "bg-brand-soft/60"}`}

@@ -60,7 +60,27 @@ const AVATAR_COLORS: Record<Role, string> = {
   admin: "bg-ink text-white",
 };
 
-export function Avatar({ name, role, size = "md" }: { name: string; role: Role; size?: "sm" | "md" }) {
+export function Avatar({
+  name,
+  role,
+  url,
+  size = "md",
+}: {
+  name: string;
+  role: Role;
+  url?: string;
+  size?: "sm" | "md";
+}) {
+  if (url) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={url}
+        alt={name}
+        className={`shrink-0 rounded-full object-cover ${size === "sm" ? "size-7" : "size-10"}`}
+      />
+    );
+  }
   return (
     <span
       className={`flex shrink-0 items-center justify-center rounded-full font-semibold ${AVATAR_COLORS[role]} ${
@@ -101,6 +121,7 @@ const ICONS = {
   menu: "M4 7h16M4 12h16M4 17h16",
   check: "M5 12l5 5L20 7",
   play: "M8 5v14l11-7z",
+  swap: "M7 4L3 8l4 4M3 8h13M17 12l4 4-4 4M21 16H8",
 } as const;
 
 export type IconName = keyof typeof ICONS;

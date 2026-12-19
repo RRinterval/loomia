@@ -1,7 +1,7 @@
 // Serializable shapes passed from server to client components.
 import type { Role } from "./roles";
 
-export type PersonDTO = { id: string; name: string; role: Role };
+export type PersonDTO = { id: string; name: string; role: Role; avatarUrl?: string };
 
 export type MediaDTO = {
   url: string;

@@ -13,6 +13,7 @@ export type Viewer = {
   email: string;
   role: Role;
   caseIds: string[];
+  avatarUrl: string;
 };
 
 /** Reads the session cookie and loads the user once per request. */
@@ -30,6 +31,7 @@ export const getCurrentUser = cache(async (): Promise<Viewer | null> => {
     email: user.email,
     role: user.role as Role,
     caseIds: (user.cases ?? []).map(String),
+    avatarUrl: user.avatarUrl ?? "",
   };
 });
 

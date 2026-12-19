@@ -17,9 +17,20 @@ export async function POST(request: Request) {
       onBeforeGenerateToken: async (pathname, clientPayload) => {
         const { caseId, purpose } = JSON.parse(clientPayload ?? "{}") as { caseId?: string; purpose?: string };
 
+        // 治療師自己的大頭照：只收圖片，路徑限定在自己的資料夾
+        if (purpose === "user-avatar") {
+          const user = await authorize({ allow: can.editOwnAvatar });
+          if (!pathname.startsWith(`users/${user.id}/avatar/`)) throw new Error("檔案路徑無效");
+          return {
+            allowedContentTypes: ["image/*"],
+            maximumSizeInBytes: MAX_AVATAR_BYTES,
+            addRandomSuffix: true,
+          };
+        }
+
         // 個案大頭照：只收圖片
         if (purpose === "avatar") {
-          await authorize({ caseId: caseId ?? "", allow: can.editProfile });
+          await authorize({ caseId: caseId ?? "", allow: can.editAvatar });
           if (!pathname.startsWith(`cases/${caseId}/avatar/`)) throw new Error("檔案路徑無效");
           return {
             allowedContentTypes: ["image/*"],

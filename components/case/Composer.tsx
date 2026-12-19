@@ -124,7 +124,7 @@ export function Composer({
         onClick={openComposer}
         className="flex w-full items-center gap-3 rounded-2xl bg-surface p-3 text-left shadow-sm"
       >
-        <Avatar name={viewer.name} role={viewer.role} />
+        <Avatar name={viewer.name} role={viewer.role} url={viewer.avatarUrl} />
         <span className="flex-1 rounded-full bg-canvas px-4 py-2.5 text-sm text-muted">{copy.prompt}</span>
         <Icon name="photo" className="size-6 text-brand" />
       </button>

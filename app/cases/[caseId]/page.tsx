@@ -14,7 +14,7 @@ export default async function CasePage({ params }: PageProps<"/cases/[caseId]">)
 
   return (
     <CaseApp
-      viewer={{ id: user.id, name: user.name, role: user.role }}
+      viewer={{ id: user.id, name: user.name, role: user.role, avatarUrl: user.avatarUrl }}
       hasMultipleCases={user.role !== "admin" && user.caseIds.length > 1}
       data={data}
     />

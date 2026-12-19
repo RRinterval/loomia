@@ -17,11 +17,14 @@ import type {
   TaskDTO,
 } from "./types";
 
-type PopulatedPerson = { _id: unknown; name: string; role: string } | null | undefined;
+type PopulatedPerson = { _id: unknown; name: string; role: string; avatarUrl?: string } | null | undefined;
+
+// populate 使用者時要帶出的欄位
+const PERSON_FIELDS = "name role avatarUrl";
 
 function person(p: PopulatedPerson): PersonDTO {
   if (!p) return { id: "", name: "已刪除的使用者", role: "family" };
-  return { id: String(p._id), name: p.name, role: p.role as Role };
+  return { id: String(p._id), name: p.name, role: p.role as Role, avatarUrl: p.avatarUrl ?? "" };
 }
 
 function hasId(list: unknown[] | undefined, id: string) {
@@ -45,24 +48,24 @@ export async function loadCaseData(viewer: Viewer, caseId: string) {
   const ownOnly = viewer.role === "therapist";
 
   const [postDocs, commentDocs, taskDocs, summaryDocs, goalDocs, memberDocs] = await Promise.all([
-    Post.find({ case: caseId }).sort({ date: -1, createdAt: -1 }).populate("author", "name role").lean(),
-    Comment.find({ case: caseId }).sort({ createdAt: 1 }).populate("author", "name role").lean(),
+    Post.find({ case: caseId }).sort({ date: -1, createdAt: -1 }).populate("author", PERSON_FIELDS).lean(),
+    Comment.find({ case: caseId }).sort({ createdAt: 1 }).populate("author", PERSON_FIELDS).lean(),
     Task.find(ownOnly ? { case: caseId, therapist: viewer.id } : { case: caseId })
       .sort({ createdAt: -1 })
-      .populate("therapist", "name role")
-      .populate("completedBy", "name role")
+      .populate("therapist", PERSON_FIELDS)
+      .populate("completedBy", PERSON_FIELDS)
       .lean(),
     staffView
       ? AiSummary.find(ownOnly ? { case: caseId, requestedBy: viewer.id } : { case: caseId })
           .sort({ createdAt: -1 })
           .limit(20)
-          .populate("requestedBy", "name role")
+          .populate("requestedBy", PERSON_FIELDS)
           .lean()
       : Promise.resolve([]),
     Goal.find({ case: caseId })
       .sort({ createdAt: -1 })
-      .populate("therapist", "name role")
-      .populate("history.by", "name role")
+      .populate("therapist", PERSON_FIELDS)
+      .populate("history.by", PERSON_FIELDS)
       .lean(),
     User.find({ cases: caseId, role: { $in: ["therapist", "caregiver"] } }, { name: 1, role: 1 })
       .sort({ name: 1 })

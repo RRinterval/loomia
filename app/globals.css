@@ -21,6 +21,7 @@
   --animate-sheet-up: sheet-up 0.22s ease-out;
   --animate-pop: pop 0.18s ease-out;
   --animate-fade-in: fade-in 0.18s ease-out;
+  --animate-marquee: marquee 12s linear infinite;
 }
 
 html {
@@ -63,6 +64,16 @@ body {
   to {
     opacity: 1;
     transform: scale(1);
+  }
+}
+
+/* 跑馬燈：內容放兩份，捲動一半剛好接回開頭 */
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
   }
 }
 
