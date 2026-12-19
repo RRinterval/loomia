@@ -10,7 +10,7 @@ const ReadContext = createContext<Register | null>(null);
 
 const FLUSH_DELAY_MS = 1200;
 
-/** 未讀項目滑進畫面中段時，批次標記為已讀。 */
+/** 未讀項目滑進畫面（日曆下方、底部分頁列上方）時，批次標記為已讀。 */
 export function ReadTracker({ caseId, children }: { caseId: string; children: ReactNode }) {
   const observer = useRef<IntersectionObserver | null>(null);
   const targets = useRef(new Map<Element, { kind: Kind; id: string }>());
@@ -24,7 +24,13 @@ export function ReadTracker({ caseId, children }: { caseId: string; children: Re
     const commentIds = [...queue.current.comment];
     queue.current.post.clear();
     queue.current.comment.clear();
-    if (postIds.length || commentIds.length) void markRead({ caseId, postIds, commentIds });
+    if (!postIds.length && !commentIds.length) return;
+    void markRead({ caseId, postIds, commentIds }).then((result) => {
+      if (result.ok) return;
+      // 標記失敗：讓這些項目下次進入畫面時再送一次
+      for (const id of postIds) sent.current.delete(`post:${id}`);
+      for (const id of commentIds) sent.current.delete(`comment:${id}`);
+    });
   }, [caseId]);
 
   const register = useCallback<Register>(
@@ -41,7 +47,9 @@ export function ReadTracker({ caseId, children }: { caseId: string; children: Re
             timer.current ??= setTimeout(flush, FLUSH_DELAY_MS);
           }
         },
-        { rootMargin: "-30% 0px -30% 0px" },
+        // 上緣扣掉 30%（手機的日曆會固定在上方蓋住內容）；下緣只扣掉手機底部分頁列的高度。
+        // 下緣不能也扣 30%：捲到底時，最後一兩則永遠到不了畫面中段，會一直顯示未讀。
+        { rootMargin: "-30% 0px -64px 0px" },
       );
       targets.current.set(el, { kind, id });
       observer.current.observe(el);
