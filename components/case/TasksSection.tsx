@@ -149,8 +149,9 @@ function TaskDetail({ task, viewer, onDone }: { task: TaskDTO; viewer: ViewerInf
             <button
               onClick={onDone}
               disabled={pending}
-              className="flex-1 rounded-xl bg-white/70 py-3.5 font-medium text-muted active:bg-white disabled:opacity-60"
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-white/70 py-3.5 font-medium text-muted active:bg-white disabled:opacity-60"
             >
+              <Icon name="close" />
               還沒好
             </button>
             <button
