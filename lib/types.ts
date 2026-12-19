@@ -41,8 +41,8 @@ export type TaskDTO = {
   completedBy: PersonDTO | null;
 };
 
-/** dot: 有日誌；full: 未讀（整顆變色）；half: 已讀未回覆（半顆變色） */
-export type DayMark = "dot" | "full" | "half";
+/** dot: 有日誌；full: 未讀（整顆變色）；half: 已讀未回覆（半顆變色）；done: 任務頁，當天有完成任務 */
+export type DayMark = "dot" | "full" | "half" | "done";
 
 export type AiSummaryDTO = {
   id: string;

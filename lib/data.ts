@@ -186,7 +186,7 @@ export type CaseData = NonNullable<Awaited<ReturnType<typeof loadCaseData>>>;
 
 function computeMarks(posts: PostDTO[], comments: CommentDTO[], staffView: boolean) {
   const marks: Record<string, DayMark> = {};
-  const rank: Record<DayMark, number> = { dot: 0, half: 1, full: 2 };
+  const rank: Record<DayMark, number> = { dot: 0, half: 1, full: 2, done: 0 }; // done 只用在任務頁，不會出現在這裡
   const raise = (date: string, mark: DayMark) => {
     if (!marks[date] || rank[mark] > rank[marks[date]]) marks[date] = mark;
   };

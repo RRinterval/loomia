@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { completeTask, createTask, deleteTask } from "@/app/actions/tasks";
-import { formatDateTime } from "@/lib/dates";
+import { formatDateTime, formatKey, toDateKey } from "@/lib/dates";
 import { can } from "@/lib/roles";
 import type { TaskDTO } from "@/lib/types";
 import { EmptyState, Icon, Sheet } from "../ui";
@@ -22,7 +22,17 @@ function tone(id: string) {
   return CARD_TONES[n % CARD_TONES.length];
 }
 
-export function TasksSection({ tasks, viewer, caseId }: { tasks: TaskDTO[]; viewer: ViewerInfo; caseId: string }) {
+export function TasksSection({
+  tasks,
+  viewer,
+  caseId,
+  selectedDate,
+}: {
+  tasks: TaskDTO[];
+  viewer: ViewerInfo;
+  caseId: string;
+  selectedDate: string | null; // 日曆選了某天：只列出那天完成的任務
+}) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [boxOpen, setBoxOpen] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -32,6 +42,7 @@ export function TasksSection({ tasks, viewer, caseId }: { tasks: TaskDTO[]; view
     .filter((t) => t.completedAt)
     .sort((a, b) => (b.completedAt ?? "").localeCompare(a.completedAt ?? ""));
   const current = tasks.find((t) => t.id === openId) ?? null;
+  const doneOnDate = selectedDate ? done.filter((t) => toDateKey(t.completedAt!) === selectedDate) : [];
 
   return (
     <div className="space-y-4">
@@ -48,23 +59,40 @@ export function TasksSection({ tasks, viewer, caseId }: { tasks: TaskDTO[]; view
         </button>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {can.manageTasks(viewer.role) && (
-          <button
-            onClick={() => setCreating(true)}
-            className="flex min-h-36 flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-brand/40 text-brand"
-          >
-            <Icon name="plus" className="size-7" />
-            <span className="text-sm font-medium">新增建議任務</span>
-          </button>
-        )}
-        {pending.map((t) => (
-          <TaskCard key={t.id} task={t} onClick={() => setOpenId(t.id)} />
-        ))}
-      </div>
+      {selectedDate ? (
+        doneOnDate.length === 0 ? (
+          <EmptyState>{formatKey(selectedDate)}沒有完成的任務</EmptyState>
+        ) : (
+          <>
+            <p className="text-sm text-muted">{formatKey(selectedDate)}完成的任務</p>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {doneOnDate.map((t) => (
+                <TaskCard key={t.id} task={t} onClick={() => setOpenId(t.id)} />
+              ))}
+            </div>
+          </>
+        )
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {can.manageTasks(viewer.role) && (
+              <button
+                onClick={() => setCreating(true)}
+                className="flex min-h-36 flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-brand/40 text-brand"
+              >
+                <Icon name="plus" className="size-7" />
+                <span className="text-sm font-medium">新增建議任務</span>
+              </button>
+            )}
+            {pending.map((t) => (
+              <TaskCard key={t.id} task={t} onClick={() => setOpenId(t.id)} />
+            ))}
+          </div>
 
-      {pending.length === 0 && !can.manageTasks(viewer.role) && (
-        <EmptyState>目前沒有待執行的任務 🎉</EmptyState>
+          {pending.length === 0 && !can.manageTasks(viewer.role) && (
+            <EmptyState>目前沒有待執行的任務 🎉</EmptyState>
+          )}
+        </>
       )}
 
       <Sheet open={!!current} onClose={() => setOpenId(null)} title="建議任務">

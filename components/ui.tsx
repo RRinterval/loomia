@@ -122,6 +122,8 @@ const ICONS = {
   check: "M5 12l5 5L20 7",
   play: "M8 5v14l11-7z",
   swap: "M7 4L3 8l4 4M3 8h13M17 12l4 4-4 4M21 16H8",
+  chevronLeft: "M15 5l-7 7 7 7",
+  chevronRight: "M9 5l7 7-7 7",
 } as const;
 
 export type IconName = keyof typeof ICONS;

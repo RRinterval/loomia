@@ -185,7 +185,14 @@ function PlayerCard({
 
       <div className={`relative flex w-full animate-pop flex-col items-center ${editing ? "max-w-lg" : "max-w-sm sm:max-w-md"}`}>
         {/* 卡片外框：仿球員卡的金屬漸層邊 */}
-        <div className="w-full rounded-[28px] bg-gradient-to-br from-brand via-alert to-indigo p-1.5 shadow-2xl">
+        <div className="relative w-full rounded-[28px] bg-gradient-to-br from-brand via-alert to-indigo p-1.5 shadow-2xl">
+          {/* 平板／電腦：卡片兩側的大箭頭（滑鼠無法左右滑動）；手機用滑動或下方箭頭 */}
+          {!editing && (
+            <>
+              <SideArrow side="left" onClick={() => goTo(page - 1)} disabled={page === 0} />
+              <SideArrow side="right" onClick={() => goTo(page + 1)} disabled={page === PAGES.length - 1} />
+            </>
+          )}
           <div className="flex h-[min(78dvh,600px)] flex-col overflow-hidden rounded-[22px] bg-surface">
             <div className="flex items-center gap-2 border-b border-line px-4 py-2.5">
               <span className="flex-1 text-sm font-medium">{editing ? "編輯資料" : PAGES[page]}</span>
@@ -222,7 +229,7 @@ function PlayerCard({
         {!editing && (
           <div className="mt-4 flex items-center gap-4">
             <button onClick={() => goTo(page - 1)} disabled={page === 0} className="rounded-full bg-white/20 p-2 text-white disabled:opacity-30" aria-label="上一頁">
-              ‹
+              <Icon name="chevronLeft" className="size-5" />
             </button>
             <div className="flex gap-2">
               {PAGES.map((p, i) => (
@@ -240,7 +247,7 @@ function PlayerCard({
               className="rounded-full bg-white/20 p-2 text-white disabled:opacity-30"
               aria-label="下一頁"
             >
-              ›
+              <Icon name="chevronRight" className="size-5" />
             </button>
           </div>
         )}
@@ -251,6 +258,21 @@ function PlayerCard({
       </div>
     </div>,
     document.body,
+  );
+}
+
+function SideArrow({ side, onClick, disabled }: { side: "left" | "right"; onClick: () => void; disabled: boolean }) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={side === "left" ? "上一頁" : "下一頁"}
+      className={`absolute top-1/2 hidden size-12 -translate-y-1/2 items-center justify-center rounded-full bg-white text-ink shadow-lg transition hover:scale-105 disabled:pointer-events-none disabled:opacity-0 md:flex ${
+        side === "left" ? "-left-16" : "-right-16"
+      }`}
+    >
+      <Icon name={side === "left" ? "chevronLeft" : "chevronRight"} className="size-6" />
+    </button>
   );
 }
 

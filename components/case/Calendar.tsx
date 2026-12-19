@@ -7,17 +7,19 @@ import type { DayMark } from "@/lib/types";
 const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
 const WEEKS_BEFORE_TODAY = 12;
 
-/** 可左右滑動的週曆：有日誌的日期顯示小點，未讀整顆變色、已讀未回覆半顆變色。 */
+/** 可左右滑動的週曆：有日誌的日期顯示小點，未讀整顆變色、已讀未回覆半顆變色；任務頁改標示完成任務的日期。 */
 export function Calendar({
   marks,
   selected,
   onSelect,
   staffView,
+  mode = "posts",
 }: {
   marks: Record<string, DayMark>;
   selected: string | null;
   onSelect: (date: string | null) => void;
   staffView: boolean;
+  mode?: "posts" | "tasks";
 }) {
   const today = todayKey();
 
@@ -132,7 +134,7 @@ export function Calendar({
           </button>
         </div>
         <div className="flex items-center gap-3 text-[11px] text-muted">
-          <Legend staffView={staffView} />
+          <Legend staffView={staffView} mode={mode} />
           {!atLatest && (
             <button onClick={goToday} className="rounded-full bg-canvas px-2.5 py-1 text-brand">
               今天
@@ -237,11 +239,29 @@ function Day({
 
 export function Dot({ mark }: { mark?: DayMark }) {
   if (!mark) return <span className="size-2" />;
+  if (mark === "done") {
+    // 比小點稍大的打勾，和日誌的圓點區分；高度維持 size-2 讓日期不會跳動
+    return (
+      <span className="flex h-2 items-center justify-center text-brand">
+        <svg viewBox="0 0 24 24" className="size-3" fill="none" stroke="currentColor" strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M5 12l5 5L20 7" />
+        </svg>
+      </span>
+    );
+  }
   const style = mark === "full" ? "bg-alert" : mark === "half" ? "dot-half" : "bg-dot";
   return <span className={`size-2 rounded-full ${style}`} />;
 }
 
-function Legend({ staffView }: { staffView: boolean }) {
+function Legend({ staffView, mode }: { staffView: boolean; mode: "posts" | "tasks" }) {
+  if (mode === "tasks") {
+    return (
+      <span className="flex items-center gap-1">
+        <Dot mark="done" />
+        完成任務
+      </span>
+    );
+  }
   return (
     <span className="flex items-center gap-2">
       <span className="flex items-center gap-1">

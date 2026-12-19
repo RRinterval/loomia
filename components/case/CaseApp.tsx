@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import type { CaseData } from "@/lib/data";
-import { formatKey } from "@/lib/dates";
+import { formatKey, toDateKey } from "@/lib/dates";
 import { can, isStaff, type Role } from "@/lib/roles";
-import type { PostDTO } from "@/lib/types";
+import type { DayMark, PostDTO } from "@/lib/types";
 import { BrandStripe, Logo } from "../Brand";
 import { EmptyState, Icon, Sheet, type IconName } from "../ui";
 import { AccountCard } from "./AccountCard";
@@ -43,6 +43,8 @@ export function CaseApp({
   const [aiOpen, setAiOpen] = useState(false);
 
   const selectTab = (next: Tab) => {
+    // 任務頁的日曆標示的是完成日，和日誌／問題的日期意義不同：進出任務頁時清掉選取的日期
+    if ((next === "task") !== (tab === "task")) setSelectedDate(null);
     setTab(next);
     window.scrollTo({ top: 0 });
   };
@@ -51,6 +53,15 @@ export function CaseApp({
     data.posts.filter((p) => p.kind === kind && (!selectedDate || p.date === selectedDate));
 
   const badges = computeBadges(data, staffView);
+
+  // 任務頁：日曆標示有完成任務的日期；其他頁標示日誌／提問
+  const calendarProps = {
+    marks: tab === "task" ? taskMarks(data.tasks) : data.marks,
+    mode: tab === "task" ? ("tasks" as const) : ("posts" as const),
+    selected: selectedDate,
+    onSelect: setSelectedDate,
+    staffView,
+  };
 
   // 工具箱：目前只有 AI 摘要；之後新增的工具也放這裡（沒有任何可用工具時整個區塊不顯示）
   const tools = [
@@ -104,25 +115,23 @@ export function CaseApp({
           {/* 日曆＋分頁：手機／直向平板捲動時固定在畫面上方；筆電／橫向平板只留分頁選單（日曆移到右欄） */}
           <div className="sticky top-0 z-30 mt-3 bg-surface shadow-[0_1px_0_var(--color-line)] lg:static lg:mt-0 lg:space-y-4 lg:bg-transparent lg:shadow-none">
             <div className="md:mx-auto md:max-w-3xl md:px-4 lg:hidden">
-              <Calendar marks={data.marks} selected={selectedDate} onSelect={setSelectedDate} staffView={staffView} />
+              <Calendar {...calendarProps} />
             </div>
 
-            {/* 平板：日曆下方的橫向分頁；筆電：側欄的直式選單 */}
-            <nav className="hidden border-t border-line px-4 md:mx-auto md:flex md:max-w-3xl lg:max-w-none lg:flex-col lg:gap-1 lg:rounded-2xl lg:border-0 lg:bg-surface lg:p-2 lg:shadow-sm">
+            {/* 平板：日曆下方的橫向分頁（筆電的頁籤在右欄最上方） */}
+            <nav className="hidden border-t border-line px-4 md:mx-auto md:flex md:max-w-3xl lg:hidden">
               {TABS.map((t) => (
                 <button
                   key={t.id}
                   onClick={() => selectTab(t.id)}
-                  className={`flex flex-1 items-center justify-center gap-2 border-b-2 py-3 text-sm lg:justify-start lg:rounded-xl lg:border-0 lg:px-4 ${
-                    tab === t.id
-                      ? "border-brand font-medium text-brand lg:bg-brand-soft"
-                      : "border-transparent text-muted hover:text-ink lg:hover:bg-canvas"
+                  className={`flex flex-1 items-center justify-center gap-2 border-b-2 py-3 text-sm ${
+                    tab === t.id ? "border-brand font-medium text-brand" : "border-transparent text-muted hover:text-ink"
                   }`}
                 >
                   <Icon name={t.icon} />
                   {t.label}
                   {badges[t.id] > 0 && (
-                    <span className="min-w-5 rounded-full bg-alert px-1.5 text-center text-[11px] leading-5 text-white lg:ml-auto">
+                    <span className="min-w-5 rounded-full bg-alert px-1.5 text-center text-[11px] leading-5 text-white">
                       {badges[t.id] > 99 ? "99+" : badges[t.id]}
                     </span>
                   )}
@@ -131,7 +140,7 @@ export function CaseApp({
             </nav>
           </div>
 
-          {/* 筆電／橫向平板：工具箱在分頁選單下方，帳號卡與登出再接在工具箱下方 */}
+          {/* 筆電／橫向平板：工具箱接在目標卡下方，帳號卡與登出再接在工具箱下方 */}
           {toolbox && <div className="hidden lg:block">{toolbox}</div>}
           <div className="hidden lg:block">
             <AccountCard viewer={viewer} />
@@ -139,14 +148,33 @@ export function CaseApp({
         </aside>
 
         <main className="space-y-3 px-3 pt-3 md:mx-auto md:w-full md:max-w-3xl md:space-y-4 md:px-6 md:pt-5 lg:max-w-none lg:px-0 lg:py-6">
-          {/* 筆電／橫向平板：日曆在右欄最上方，跟日誌、問題放在一起，捲動時固定 */}
-          <div className="sticky top-0 z-20 -mt-6 hidden bg-canvas pt-6 pb-1 lg:block">
+          {/* 筆電／橫向平板：右欄最上方是橫向頁籤，下面接日曆，捲動時一起固定 */}
+          <div className="sticky top-0 z-20 -mt-6 hidden space-y-3 bg-canvas pt-6 pb-1 lg:block">
+            <nav className="flex gap-1 rounded-2xl bg-surface p-1.5 shadow-sm">
+              {TABS.map((t) => (
+                <button
+                  key={t.id}
+                  onClick={() => selectTab(t.id)}
+                  className={`flex flex-1 items-center justify-center gap-2 rounded-xl py-2.5 text-sm transition ${
+                    tab === t.id ? "bg-brand-soft font-medium text-brand" : "text-muted hover:bg-canvas hover:text-ink"
+                  }`}
+                >
+                  <Icon name={t.icon} />
+                  {t.label}
+                  {badges[t.id] > 0 && (
+                    <span className="min-w-5 rounded-full bg-alert px-1.5 text-center text-[11px] leading-5 text-white">
+                      {badges[t.id] > 99 ? "99+" : badges[t.id]}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </nav>
             <div className="overflow-hidden rounded-2xl shadow-sm">
-              <Calendar marks={data.marks} selected={selectedDate} onSelect={setSelectedDate} staffView={staffView} />
+              <Calendar {...calendarProps} />
             </div>
           </div>
 
-          {selectedDate && (tab === "journal" || tab === "question") && (
+          {selectedDate && (
             <button
               onClick={() => setSelectedDate(null)}
               className="flex items-center gap-1.5 rounded-full bg-brand-soft px-3 py-1.5 text-sm text-brand"
@@ -169,7 +197,9 @@ export function CaseApp({
             </>
           )}
 
-          {tab === "task" && <TasksSection tasks={data.tasks} viewer={viewer} caseId={caseId} />}
+          {tab === "task" && (
+            <TasksSection tasks={data.tasks} viewer={viewer} caseId={caseId} selectedDate={selectedDate} />
+          )}
         </main>
 
         {/* 手機：底部分頁列 */}
@@ -221,6 +251,13 @@ function PostList({
     return <EmptyState>{filtered ? `這天沒有${what}` : `還沒有${what}`}</EmptyState>;
   }
   return posts.map((p) => <PostCard key={p.id} post={p} viewer={viewer} caseId={caseId} />);
+}
+
+/** 任務頁的日曆：有完成任務的日期打勾 */
+function taskMarks(tasks: CaseData["tasks"]) {
+  const marks: Record<string, DayMark> = {};
+  for (const t of tasks) if (t.completedAt) marks[toDateKey(t.completedAt)] = "done";
+  return marks;
 }
 
 function computeBadges(data: CaseData, staffView: boolean): Record<Tab, number> {
